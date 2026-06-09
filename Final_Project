@@ -1,0 +1,60 @@
+#include <iostream>
+#include <queue>
+#include <string>
+
+using namespace std;
+
+int main() {
+    queue<string> gameQueue;
+    const int MAX_GAMES = 5;
+
+    string game;
+
+    cout << "Video Game Queue System" << endl;
+    cout << "Maximum queue size: " << MAX_GAMES << endl;
+
+    while (true) {
+        cout << "\nEnter a video game name (or type EXIT to quit): ";
+        getline(cin, game);
+
+        if (game == "EXIT") {
+            break;
+        }
+
+        // Remove oldest game if queue is full
+        if (gameQueue.size() >= MAX_GAMES) {
+            cout << "Queue is full." << endl;
+            cout << "Removing oldest game: "
+                 << gameQueue.front() << endl;
+            gameQueue.pop();
+        }
+
+        // Add new game
+        gameQueue.push(game);
+
+        // Display current queue
+        cout << "\nCurrent Queue:" << endl;
+
+        queue<string> tempQueue = gameQueue;
+
+        int position = 1;
+        while (!tempQueue.empty()) {
+            cout << position << ". "
+                 << tempQueue.front() << endl;
+            tempQueue.pop();
+            position++;
+        }
+    }
+
+    cout << "\nFinal Queue Contents:" << endl;
+
+    int position = 1;
+    while (!gameQueue.empty()) {
+        cout << position << ". "
+             << gameQueue.front() << endl;
+        gameQueue.pop();
+        position++;
+    }
+
+    return 0;
+}
