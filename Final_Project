@@ -1,57 +1,130 @@
 #include <iostream>
 #include <queue>
 #include <string>
+#include <thread>
+#include <mutex>
+#include <atomic>
+#include <chrono>
+#include <gpiod.hpp>
 
 using namespace std;
 
-int main() {
-    queue<string> gameQueue;
-    const int MAX_GAMES = 5;
+const int RESET_PIN = 17;
+const int MAX_GAMES = 5;
 
+queue<string> gameQueue;
+mutex queueMutex;
+atomic<bool> running(true);
+
+void clearQueue()
+{
+    lock_guard<mutex> lock(queueMutex);
+
+    while (!gameQueue.empty())
+    {
+        gameQueue.pop();
+    }
+
+    cout << "\n*** Reset button pressed. Queue cleared. ***\n";
+}
+
+void displayQueue()
+{
+    lock_guard<mutex> lock(queueMutex);
+
+    queue<string> temp = gameQueue;
+
+    cout << "\nCurrent Queue:\n";
+
+    if (temp.empty())
+    {
+        cout << "Queue is empty.\n";
+        return;
+    }
+
+    int position = 1;
+
+    while (!temp.empty())
+    {
+        cout << position << ". " << temp.front() << endl;
+        temp.pop();
+        position++;
+    }
+}
+
+void monitorResetButton()
+{
+    gpiod::chip chip("/dev/gpiochip0");
+
+    auto request = chip.prepare_request()
+        .set_consumer("reset_button")
+        .add_line_settings(
+            RESET_PIN,
+            gpiod::line_settings()
+                .set_direction(gpiod::line::direction::INPUT)
+                .set_bias(gpiod::line::bias::PULL_UP)
+        )
+        .do_request();
+
+    while (running)
+    {
+        auto value = request.get_value(RESET_PIN);
+
+        if (value == gpiod::line::value::INACTIVE)
+        {
+            clearQueue();
+
+            while (request.get_value(RESET_PIN)
+                   == gpiod::line::value::INACTIVE)
+            {
+                this_thread::sleep_for(chrono::milliseconds(10));
+            }
+
+            this_thread::sleep_for(chrono::milliseconds(300));
+        }
+
+        this_thread::sleep_for(chrono::milliseconds(50));
+    }
+}
+
+int main()
+{
     string game;
 
-    cout << "Video Game Queue System" << endl;
-    cout << "Maximum queue size: " << MAX_GAMES << endl;
+    thread buttonThread(monitorResetButton);
 
-    while (true) {
-        cout << "\nEnter a video game name (or type EXIT to quit): ";
+    cout << "Video Game Queue System\n";
+    cout << "Press reset button on GPIO 17 to clear queue.\n";
+    cout << "Type EXIT to quit.\n";
+
+    while (true)
+    {
+        cout << "\nEnter game name: ";
         getline(cin, game);
 
-        if (game == "EXIT") {
+        if (game == "EXIT")
+        {
             break;
         }
 
-        if (gameQueue.size() >= MAX_GAMES) {
-            cout << "Queue is full." << endl;
-            cout << "Removing oldest game: "
-                 << gameQueue.front() << endl;
-            gameQueue.pop();
+        {
+            lock_guard<mutex> lock(queueMutex);
+
+            if (gameQueue.size() >= MAX_GAMES)
+            {
+                cout << "Removing oldest game: "
+                     << gameQueue.front() << endl;
+                gameQueue.pop();
+            }
+
+            gameQueue.push(game);
         }
 
-        gameQueue.push(game);
-
-        cout << "\nCurrent Queue:" << endl;
-
-        queue<string> tempQueue = gameQueue;
-
-        int position = 1;
-        while (!tempQueue.empty()) {
-            cout << position << ". "
-                 << tempQueue.front() << endl;
-            tempQueue.pop();
-            position++;
-        }
+        displayQueue();
     }
 
-    cout << "\nFinal Queue Contents:" << endl;
-
-    int position = 1;
-    while (!gameQueue.empty()) {
-        cout << position << ". "
-             << gameQueue.front() << endl;
-        gameQueue.pop();
-        position++;
-    }
+    running = false;
+    buttonThread.join();
 
     return 0;
 }
