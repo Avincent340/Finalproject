@@ -21,7 +21,6 @@ int main() {
             break;
         }
 
-        // Remove oldest game if queue is full
         if (gameQueue.size() >= MAX_GAMES) {
             cout << "Queue is full." << endl;
             cout << "Removing oldest game: "
@@ -29,10 +28,8 @@ int main() {
             gameQueue.pop();
         }
 
-        // Add new game
         gameQueue.push(game);
 
-        // Display current queue
         cout << "\nCurrent Queue:" << endl;
 
         queue<string> tempQueue = gameQueue;
